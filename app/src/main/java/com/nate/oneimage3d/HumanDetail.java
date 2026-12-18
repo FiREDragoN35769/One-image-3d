@@ -1,0 +1,139 @@
+package com.nate.oneimage3d;
+import java.util.*;
+
+/** Appearance and shape editing stay independent of neural prediction. */
+final class HumanDetail {
+ static float smooth(float x){return PhotoProjection.smooth(x);}
+ static int band(float h){return Math.min(31,Math.max(0,(int)(32*h)));}
+ static float[] bounds(float[] p){
+  float lo=Float.MAX_VALUE,hi=-lo;
+  for(int j=2;j<p.length;j+=3){lo=Math.min(lo,p[j]);hi=Math.max(hi,p[j]);}
+  return new float[]{lo,Math.max(.001f,hi-lo)};
+ }
+ // Match the two fitted meshes by MHR vertex identity. Keep the first pose.
+ static int combine(MeshCore.Mesh a,MeshCore.Mesh b){
+  if(b==null)return 0;
+  if(a.p.length!=b.p.length||!Arrays.equals(a.ix,b.ix))throw new IllegalArgumentException("Incompatible reference mesh");
+  int used=0;
+  for(int i=0;i<a.confidence.length;i++){
+   float u=a.confidence[i],v=b.confidence[i];
+   if(v<=u)continue;
+   float weight=u==0?1:smooth((v-u)/.25f);
+   for(int k=0;k<3;k++)a.c[3*i+k]=PhotoProjection.mix(a.c[3*i+k],b.c[3*i+k],weight);
+   a.confidence[i]=v;
+   used++;
+  }
+  return used;
+ }
+ static int fill(MeshCore.Mesh m,MeshCore.Cancel ca)throws InterruptedException{
+  int n=m.p.length/3;float[] box=bounds(m.p);
+  int[][] hist=new int[33*3][256];int[] counts=new int[33];int known=0;
+  for(int i=0;i<n;i++){
+   if(m.confidence[i]<.45f)continue;
+   int row=band((m.p[3*i+2]-box[0])/box[1]);counts[row]++;counts[32]++;known++;
+   for(int k=0;k<3;k++){int bin=Math.round(255*m.c[3*i+k]);hist[3*row+k][bin]++;hist[96+k][bin]++;}
+  }
+  if(known==0)throw new IllegalStateException("Could not align photo color. Try a tighter crop or disable color.");
+  float[] palette=new float[99];
+  for(int j=0;j<99;j++){int total=0;for(int b=0;b<256;b++){total+=hist[j][b];if(2*total>=counts[j/3]){palette[j]=b/255f;break;}}}
+  float[] base=new float[m.c.length],raw=m.c.clone(),sum=new float[m.c.length];int[] degree=new int[n];
+  for(int i:m.ix)degree[i]+=2;
+  for(int i=0;i<n;i++){
+   int j=i*3,row=band((m.p[j+2]-box[0])/box[1]);
+   if(counts[row]<8)row=32;
+   for(int k=0;k<3;k++){base[j+k]=palette[row*3+k];m.c[j+k]=PhotoProjection.mix(base[j+k],raw[j+k],m.confidence[i]);}
+  }
+  // Diffuse through connected triangles only. A weak palette prior prevents
+  // individual markings from spreading all the way across the back.
+  for(int pass=0;pass<48;pass++){
+   MeshCore.check(ca);Arrays.fill(sum,0);
+   for(int f=0;f<m.ix.length;f+=3)for(int k=0;k<3;k++){
+    int a=3*m.ix[f+k],b=3*m.ix[f+(k+1)%3];
+    for(int q=0;q<3;q++){sum[a+q]+=m.c[b+q];sum[b+q]+=m.c[a+q];}
+   }
+   for(int i=0;i<n;i++)if(degree[i]>0){
+    float w=smooth(m.confidence[i]/.85f);
+    for(int k=i*3;k<i*3+3;k++)m.c[k]=PhotoProjection.mix(.975f*sum[k]/degree[i]+.025f*base[k],raw[k],w);
+   }
+  }
+  return known;
+ }
+ // Bounded normal-direction high-pass enhances existing surface contours.
+ // Upper-body depth and width controls are manual corrections for standing poses.
+ static MeshCore.Mesh shape(MeshCore.Mesh m,boolean sharpen,float lean,float width,float crown,MeshCore.Cancel ca)throws InterruptedException{
+  float[] box=bounds(m.p),p=m.p.clone(),mean=p.clone(),sum=new float[p.length];int[] degree=new int[p.length/3];
+  for(int i:m.ix)degree[i]+=2;
+  if(sharpen)for(int pass=0;pass<4;pass++){
+   MeshCore.check(ca);Arrays.fill(sum,0);
+   for(int f=0;f<m.ix.length;f+=3)for(int k=0;k<3;k++){
+    int a=3*m.ix[f+k],b=3*m.ix[f+(k+1)%3];
+    for(int q=0;q<3;q++){sum[a+q]+=mean[b+q];sum[b+q]+=mean[a+q];}
+   }
+   for(int i=0;i<p.length;i++)if(degree[i/3]>0)mean[i]=.5f*(mean[i]+sum[i]/degree[i/3]);
+  }
+  for(int i=0;i<p.length;i+=3){
+   float h=(p[i+2]-box[0])/box[1],offset=0;
+   for(int k=0;k<3;k++)offset+=(p[i+k]-mean[i+k])*m.n[i+k];
+   offset=PhotoProjection.clamp(.8f*offset,-.003f,.003f);
+   offset+=crown*smooth((h-.925f)/.06f);
+   for(int k=0;k<3;k++)p[i+k]+=offset*m.n[i+k];
+   p[i]-=lean*smooth((h-.52f)/.44f);
+   p[i+1]*=width;
+  }
+  float[] base=m.p.clone();
+  for(int i=0;i<p.length;i+=3){
+   base[i]-=lean*smooth(((base[i+2]-box[0])/box[1]-.52f)/.44f);
+   base[i+1]*=width;
+  }
+  for(int pass=0;pass<12;pass++){
+   MeshCore.check(ca);boolean good=true;
+   for(int i=0;i<m.ix.length;i+=3)if(!MeshDeform.faceOK(m,p,i)){
+    good=false;
+    for(int k=0;k<3;k++){
+     int a=m.ix[i+k]*3;
+     for(int j=a;j<a+3;j++)p[j]=(p[j]+base[j])*.5f;
+    }
+   }
+   if(good)return new MeshCore.Mesh(p,MeshCore.normals(p,m.ix),m.c,m.ix);
+  }
+  return MeshDeform.safe(m,base,ca);
+ }
+ // Use high-resolution front samples within confident photo triangles.
+ static PhotoProjection.Atlas bake(MeshCore.Mesh m,PhotoProjection.Photo photo,float[] front,MeshCore.Cancel ca)throws InterruptedException{
+  int side=2048,faces=m.ix.length/3,cols=(int)Math.ceil(Math.sqrt(faces)),tile=side/cols;
+  int[] pixels=new int[side*side];float stride=1f/(tile-3);
+  for(int face=0;face<faces;face++){
+   if(face%256==0)MeshCore.check(ca);
+   int a=m.ix[3*face],b=m.ix[3*face+1],c=m.ix[3*face+2],ox=face%cols*tile,oy=face/cols*tile;
+   float conf=smooth((Math.min(front[a],Math.min(front[b],front[c]))-.45f)/.45f);
+   for(int y=0;y<tile;y++)for(int x=0;x<tile;x++){
+    float v=PhotoProjection.clamp((x-1)*stride,0,1),w=PhotoProjection.clamp((y-1)*stride,0,1);
+    if(v+w>1){float d=v+w;v/=d;w/=d;}float u=1-v-w;
+    float px=u*m.photoX[a]+v*m.photoX[b]+w*m.photoX[c],py=u*m.photoY[a]+v*m.photoY[b]+w*m.photoY[c];
+    float weight=conf>0?conf*smooth((photo.alpha(px,py)-.72f)/.26f):0;
+    int rgb=0xff000000;
+    for(int k=0;k<3;k++){
+     int shift=16-8*k;float value=u*m.c[3*a+k]+v*m.c[3*b+k]+w*m.c[3*c+k];
+     if(weight>0)value=PhotoProjection.mix(value,photo.color(px,py,shift),weight);
+     rgb|=Math.round(255*PhotoProjection.clamp(value,0,1))<<shift;
+    }
+    pixels[(oy+y)*side+ox+x]=rgb;
+   }
+  }
+  return new PhotoProjection.Atlas(side,tile,cols,pixels,1);
+ }
+ static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
+  MeshCore.check(ca);String label="MHR";
+  if(m.confidence!=null){
+   progress.update("Blending surface colors…");float[] front=m.confidence.clone();
+   int extra=combine(m,second);int known=fill(m,ca);
+   label+=" • "+known+" confident samples • "+(front.length-known)+" blended";
+   if(second!=null)label+=" • "+extra+" second-view contributions";
+   progress.update("Baking 2K photo detail…");m.atlas=bake(m,photo,front,ca);
+  }
+  progress.update("Checking contours and proportions…");
+  MeshCore.Mesh out=shape(m,sharpen,lean,width,crown,ca);out.atlas=m.atlas;out.geometryMode=label;
+  if(out==m&&(sharpen||lean!=0||width!=1||crown!=0))out.geometryMode+=" • shape edit rejected";
+  return out;
+ }
+}

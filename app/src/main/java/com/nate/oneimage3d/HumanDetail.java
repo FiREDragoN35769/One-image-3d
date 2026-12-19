@@ -129,9 +129,9 @@ final class HumanDetail {
   return new PhotoProjection.Atlas(side,tile,cols,pixels,1);
  }
  static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
-  return apply(m,second,photo,null,false,0,false,0,0,0,0,0,0,0,0,0,sharpen,lean,width,crown,progress,ca);
+  return apply(m,second,photo,null,false,0,false,0,0,0,0,0,0,0,0,0,false,sharpen,lean,width,crown,progress,ca);
  }
- static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,PhotoProjection.Photo rear,boolean fit,float depth,boolean hair,float posture,float chest,float abdomen,float spacing,float drop,float registration,float pelvic,float length,float indentation,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
+ static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,PhotoProjection.Photo rear,boolean fit,float depth,boolean hair,float posture,float chest,float abdomen,float spacing,float drop,float registration,float pelvic,float length,float indentation,boolean round,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
   MeshCore.check(ca);String label="MHR";float[] front=null;
   progress.update("Checking contours and proportions…");
   MeshCore.Mesh out=shape(m,sharpen,lean,width,crown,ca);
@@ -179,11 +179,11 @@ final class HumanDetail {
    out=refined;
   }
   MeshCore.Mesh samples=m;
-  if(chest>0||drop>0){
+  if(round||chest>0||drop>0){
    MeshCore.Mesh rounded=ChestSurface.refine(out,m,front,ca);
    if(rounded!=out){
-    out=rounded;samples=rounded;front=rounded.confidence;
-    label+=" • rounded chest";
+    out=round?RoundFit.apply(rounded,out.p.length/3,ca):rounded;samples=out;front=out.confidence;
+    label+=out==rounded?(round?" • round fit skipped":" • chest subdivided"):" • round fit";
    }
   }
   if(front!=null){

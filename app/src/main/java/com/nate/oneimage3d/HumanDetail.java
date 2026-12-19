@@ -99,22 +99,28 @@ final class HumanDetail {
   return MeshDeform.safe(m,base,ca);
  }
  // Use high-resolution front samples within confident photo triangles.
- static PhotoProjection.Atlas bake(MeshCore.Mesh m,PhotoProjection.Photo photo,float[] front,MeshCore.Cancel ca)throws InterruptedException{
+ static PhotoProjection.Atlas bake(MeshCore.Mesh m,PhotoProjection.Photo photo,float[] front,MeshCore.Mesh primary,MeshCore.Mesh second,PhotoProjection.Photo rear,MeshCore.Cancel ca)throws InterruptedException{
   int side=2048,faces=m.ix.length/3,cols=(int)Math.ceil(Math.sqrt(faces)),tile=side/cols;
   int[] pixels=new int[side*side];float stride=1f/(tile-3);
   for(int face=0;face<faces;face++){
    if(face%256==0)MeshCore.check(ca);
    int a=m.ix[3*face],b=m.ix[3*face+1],c=m.ix[3*face+2],ox=face%cols*tile,oy=face/cols*tile;
-   float conf=smooth((Math.min(front[a],Math.min(front[b],front[c]))-.45f)/.45f);
+   boolean hair=a>=front.length;
+   float conf=hair?0:smooth((Math.min(front[a],Math.min(front[b],front[c]))-.45f)/.45f);
+   MeshCore.Mesh src=primary;PhotoProjection.Photo image=photo;
+   if(!hair&&second!=null&&rear!=null&&conf==0){
+    float other=Math.min(second.confidence[a],Math.min(second.confidence[b],second.confidence[c]));
+    if(other>.45f){src=second;image=rear;conf=smooth((other-.45f)/.45f);}
+   }
    for(int y=0;y<tile;y++)for(int x=0;x<tile;x++){
     float v=PhotoProjection.clamp((x-1)*stride,0,1),w=PhotoProjection.clamp((y-1)*stride,0,1);
     if(v+w>1){float d=v+w;v/=d;w/=d;}float u=1-v-w;
-    float px=u*m.photoX[a]+v*m.photoX[b]+w*m.photoX[c],py=u*m.photoY[a]+v*m.photoY[b]+w*m.photoY[c];
-    float weight=conf>0?conf*smooth((photo.alpha(px,py)-.72f)/.26f):0;
+    float px=hair?0:u*src.photoX[a]+v*src.photoX[b]+w*src.photoX[c],py=hair?0:u*src.photoY[a]+v*src.photoY[b]+w*src.photoY[c];
+    float weight=conf>0?conf*smooth((image.alpha(px,py)-.72f)/.26f):0;
     int rgb=0xff000000;
     for(int k=0;k<3;k++){
      int shift=16-8*k;float value=u*m.c[3*a+k]+v*m.c[3*b+k]+w*m.c[3*c+k];
-     if(weight>0)value=PhotoProjection.mix(value,photo.color(px,py,shift),weight);
+     if(weight>0)value=PhotoProjection.mix(value,image.color(px,py,shift),weight);
      rgb|=Math.round(255*PhotoProjection.clamp(value,0,1))<<shift;
     }
     pixels[(oy+y)*side+ox+x]=rgb;
@@ -123,17 +129,43 @@ final class HumanDetail {
   return new PhotoProjection.Atlas(side,tile,cols,pixels,1);
  }
  static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
-  MeshCore.check(ca);String label="MHR";
+  return apply(m,second,photo,null,false,0,false,sharpen,lean,width,crown,progress,ca);
+ }
+ static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,PhotoProjection.Photo rear,boolean fit,float depth,boolean hair,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
+  MeshCore.check(ca);String label="MHR";float[] front=null;
+  progress.update("Checking contours and proportions…");
+  MeshCore.Mesh out=shape(m,sharpen,lean,width,crown,ca);
+  if(out==m&&(sharpen||lean!=0||width!=1||crown!=0))label+=" • shape edit rejected";
+  if(rear!=null&&fit){
+   MeshCore.Mesh adjusted=RearFit.apply(out,rear,depth,ca);
+   label+=adjusted==out?" • hip fit skipped":" • hip fit";out=adjusted;
+  }
+  if(rear!=null&&hair){
+   MeshCore.Mesh styled=HairShell.add(out,rear,ca);
+   label+=styled==out?" • hair not detected":" • 3D hair";out=styled;
+  }
   if(m.confidence!=null){
-   progress.update("Blending surface colors…");float[] front=m.confidence.clone();
+   // Omit hair-colored rear samples from the underlying neck and shoulders.
+   if(out.hairStart>0&&second!=null){
+    float[] box=bounds(m.p);
+    for(int i=0;i<second.confidence.length;i++){
+     float t=1-(m.p[3*i+2]-box[0])/box[1];
+     if(t<.12f||t>out.hairEnd+.012f||second.confidence[i]==0||m.n[3*i]>.25f)continue;
+     int rgb=0;for(int k=0;k<3;k++)rgb=(rgb<<8)|Math.round(second.c[3*i+k]*255);
+     if(PhotoProjection.distance(rgb,out.hairColor)<100)second.confidence[i]=0;
+    }
+   }
+   progress.update("Blending surface colors…");front=m.confidence.clone();
    int extra=combine(m,second);int known=fill(m,ca);
    label+=" • "+known+" confident samples • "+(front.length-known)+" blended";
    if(second!=null)label+=" • "+extra+" second-view contributions";
-   progress.update("Baking 2K photo detail…");m.atlas=bake(m,photo,front,ca);
+
   }
-  progress.update("Checking contours and proportions…");
-  MeshCore.Mesh out=shape(m,sharpen,lean,width,crown,ca);out.atlas=m.atlas;out.geometryMode=label;
-  if(out==m&&(sharpen||lean!=0||width!=1||crown!=0))out.geometryMode+=" • shape edit rejected";
+  if(out.hairStart>0)System.arraycopy(m.c,0,out.c,0,m.c.length);
+  if(front!=null){
+   progress.update("Baking 2K photo detail…");out.atlas=bake(out,photo,front,m,second,rear,ca);
+  }
+  out.geometryMode=label;
   return out;
  }
 }

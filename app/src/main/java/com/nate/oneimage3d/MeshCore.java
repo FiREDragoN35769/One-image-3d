@@ -7,7 +7,7 @@ final class MeshCore {
  interface Cancel {boolean cancelled();}
  static void check(Cancel c) throws InterruptedException {if(c.cancelled()||Thread.currentThread().isInterrupted())throw new InterruptedException("Cancelled");}
  static final class Mesh {
-   final float[] p,n,c; final int[] ix; PhotoProjection.Atlas atlas; float[] confidence,photoX,photoY; String geometryMode="Single-pass prediction";
+   final float[] p,n,c; int hairStart,hairColor; float hairEnd; final int[] ix; PhotoProjection.Atlas atlas; float[] confidence,photoX,photoY; String geometryMode="Single-pass prediction";
    Mesh(float[] p,float[] n,float[] c,int[] ix){this.p=p;this.n=n;this.c=c;this.ix=ix;}
  }
  static class F {float[] a=new float[4096];int z;void add(float f){if(z==a.length)a=Arrays.copyOf(a,z*2);a[z++]=f;}float[] array(){return Arrays.copyOf(a,z);}}
@@ -72,10 +72,8 @@ final class MeshCore {
  static void tri(int a,int b,int c,float x,float y,float z,F p,I ix){float[] n=cross(p.a,3*a,3*b,3*c);if(n[0]*x+n[1]*y+n[2]*z<0){int tmp=b;b=c;c=tmp;}ix.add(a);ix.add(b);ix.add(c);}
  static void glb(Mesh m,OutputStream out)throws IOException{
   // TripoSR is Z-up and +X faces the input camera; map to glTF Y-up, +Z front.
-  int count=m.p.length/3,bytes=m.p.length*4, ib=m.ix.length*4,bin=3*bytes+ib;
-  float[] lo={Float.POSITIVE_INFINITY,Float.POSITIVE_INFINITY,Float.POSITIVE_INFINITY},hi={-Float.MAX_VALUE,-Float.MAX_VALUE,-Float.MAX_VALUE};
-  for(int j=0;j<m.p.length;j+=3){float[] v={m.p[j+1],m.p[j+2],m.p[j]};for(int k=0;k<3;k++){lo[k]=Math.min(lo[k],v[k]);hi[k]=Math.max(hi[k],v[k]);}}
-  String json="{\"asset\":{\"version\":\"2.0\",\"generator\":\"1 Image to 3D\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"COLOR_0\":2},\"indices\":3,\"material\":0}]}],\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"metallicFactor\":0,\"roughnessFactor\":0.85}}],\"buffers\":[{\"byteLength\":"+bin+"}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":"+bytes+",\"target\":34962},{\"buffer\":0,\"byteOffset\":"+bytes+",\"byteLength\":"+bytes+",\"target\":34962},{\"buffer\":0,\"byteOffset\":"+(bytes*2)+",\"byteLength\":"+bytes+",\"target\":34962},{\"buffer\":0,\"byteOffset\":"+(bytes*3)+",\"byteLength\":"+ib+",\"target\":34963}],\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":"+count+",\"type\":\"VEC3\",\"min\":"+Arrays.toString(lo)+",\"max\":"+Arrays.toString(hi)+"},{\"bufferView\":1,\"componentType\":5126,\"count\":"+count+",\"type\":\"VEC3\"},{\"bufferView\":2,\"componentType\":5126,\"count\":"+count+",\"type\":\"VEC3\"},{\"bufferView\":3,\"componentType\":5125,\"count\":"+m.ix.length+",\"type\":\"SCALAR\"}]}";
+  int bytes=m.p.length*4, ib=m.ix.length*4,bin=3*bytes+ib;
+  String json="{\"asset\":{\"version\":\"2.0\",\"generator\":\"1 Image to 3D\"}," + GlbParts.scene(m,false) + "\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,1,1,1],\"metallicFactor\":0,\"roughnessFactor\":0.85}}],\"buffers\":[{\"byteLength\":"+bin+"}],\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":"+bytes+",\"target\":34962},{\"buffer\":0,\"byteOffset\":"+bytes+",\"byteLength\":"+bytes+",\"target\":34962},{\"buffer\":0,\"byteOffset\":"+(bytes*2)+",\"byteLength\":"+bytes+",\"target\":34962},{\"buffer\":0,\"byteOffset\":"+(bytes*3)+",\"byteLength\":"+ib+",\"target\":34963}],\"accessors\":[" + GlbParts.accessors(m,false) + "]}";
   byte[] j=json.getBytes("UTF-8");int pad=(4-j.length%4)%4;BufferedOutputStream b=new BufferedOutputStream(out);DataOutputStream data=new DataOutputStream(b);le(data,0x46546c67);le(data,2);le(data,12+8+j.length+pad+8+bin);le(data,j.length+pad);le(data,0x4e4f534a);data.write(j);for(int i=0;i<pad;i++)data.writeByte(32);le(data,bin);le(data,0x004e4942);
   for(float[] a:new float[][]{m.p,m.n})for(int q=0;q<a.length;q+=3){le(data,Float.floatToIntBits(a[q+1]));le(data,Float.floatToIntBits(a[q+2]));le(data,Float.floatToIntBits(a[q]));}
   for(float f:m.c)le(data,Float.floatToIntBits(linear(f)));for(int i:m.ix)le(data,i);data.flush();

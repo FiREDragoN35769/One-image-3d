@@ -15,7 +15,7 @@ public class MainActivity extends Activity {
  static final int PHOTO=101,NETWORK=102,EXPORT=103,BODY=104;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  static final int EXTRA=105;
- Bitmap rear;Button addRear,clearRear;CheckBox contours;SeekBar lean,width,crown;
+ Bitmap rear;Button addRear,clearRear;CheckBox contours;SeekBar lean,width,crown,depth;CheckBox shell,fit;
  SeekBar slider(LinearLayout card,String title,int min,int max,int initial,String units){
   TextView value=text(title+"  "+initial+units,14,INK,false);add(card,value,-2,9);
   SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(initial-min);add(card,bar,40,1);
@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   File models=new File(getFilesDir(),"models");models.mkdirs();modelDir=models;
   scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);LinearLayout root=vertical();root.setPadding(dp(16),dp(19),dp(16),dp(22));scroll.addView(root);setContentView(scroll);
-  add(root,text("OneImage3D Human",27,INK,true),-2,0);add(root,text("InstantHMR experiment • v0.2",14,JADE,false),-2,2);
+  add(root,text("OneImage3D Human",27,INK,true),-2,0);add(root,text("InstantHMR experiment • v0.3",14,JADE,false),-2,2);
   LinearLayout c=card(root,"Neural engine");modelStatus=text("",14,MUTE,false);add(c,modelStatus,-2,5);
   LinearLayout r=row();download=button("Download models • 96 MB",true);add(c,download,52,10);
   r=row();importBtn=button("Import pose ONNX",false);importBody=button("Import body ONNX",false);half(r,importBtn,false);half(r,importBody,true);add(c,r,-2,8);
@@ -51,14 +51,17 @@ public class MainActivity extends Activity {
   background=new CheckBox(this);background.setText("Detect person bounds automatically");background.setTextColor(INK);background.setChecked(true);add(c,background,-2,8);
   addRear=button("Add back photo (optional)",false);add(c,addRear,50,8);
   clearRear=button("Remove back photo",false);add(c,clearRear,46,6);
-  addRear.setOnClickListener(v->open(EXTRA,"image/*"));clearRear.setOnClickListener(v->{if(rear!=null)rear.recycle();rear=null;refresh();});
+  addRear.setOnClickListener(v->open(EXTRA,"image/*"));clearRear.setOnClickListener(v->{if(rear!=null)rear.recycle();rear=null;invalidatePreview();refresh();});
   c=card(root,"Human reconstruction");add(c,text("Use a standing figure for shape controls. Changes apply when you generate. Unseen colors are estimated.",13,MUTE,false),-2,8);
   project=new CheckBox(this);project.setText("2K photo texture and blended back color");project.setTextColor(INK);project.setChecked(true);add(c,project,-2,8);
   contours=new CheckBox(this);contours.setText("Enhance existing contours");contours.setChecked(true);contours.setTextColor(INK);add(c,contours,-2,4);
   lean=slider(c,"Move upper body back",-10,15,0," cm");
   width=slider(c,"Overall width",85,115,100,"%");
   crown=slider(c,"Crown volume",0,18,0," mm");
-  Button resetShape=button("Reset shape controls",false);add(c,resetShape,46,4);resetShape.setOnClickListener(v->{lean.setProgress(10);width.setProgress(15);crown.setProgress(0);contours.setChecked(true);});
+  fit=new CheckBox(this);fit.setText("Fit hips to back photo");fit.setChecked(true);fit.setTextColor(INK);add(c,fit,-2,4);
+  depth=slider(c,"Rear depth adjustment",-20,45,18," mm");
+  shell=new CheckBox(this);shell.setText("Build 3D hair from back photo");shell.setChecked(true);shell.setTextColor(INK);add(c,shell,-2,4);
+  Button resetShape=button("Reset shape controls",false);add(c,resetShape,46,4);resetShape.setOnClickListener(v->{lean.setProgress(10);width.setProgress(15);crown.setProgress(0);depth.setProgress(38);fit.setChecked(true);shell.setChecked(true);contours.setChecked(true);});
   generate=button("Generate human mesh",true);add(c,generate,54,12);generate.setOnClickListener(v->generate());
   spinner=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);spinner.setIndeterminate(true);spinner.setVisibility(View.GONE);add(c,spinner,8,9);progress=text("Ready when a model and image are selected.",14,MUTE,false);progress.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(c,progress,-2,9);cancel=button("Cancel operation",false);cancel.setVisibility(View.GONE);add(c,cancel,44,8);cancel.setOnClickListener(v->{cancelled=true;progress.setText("Cancelling at the next safe checkpoint…");});
   c=card(root,"3D preview");stats=text("No generated mesh yet.",13,MUTE,false);add(c,stats,-2,5);
@@ -79,7 +82,7 @@ public class MainActivity extends Activity {
  void refresh(){boolean ready=ModelDownload.ready(modelDir);boolean pose=ModelDownload.ready(modelDir,ModelDownload.NETWORK),body=ModelDownload.ready(modelDir,ModelDownload.BODY);
   modelStatus.setText(ready?"●  Both models installed — ready offline":"Pose model "+(pose?"✓":"missing")+" • Body model "+(body?"✓":"missing"));modelStatus.setTextColor(ready?JADE:MUTE);
   addRear.setEnabled(!busy&&photo!=null);addRear.setText(rear==null?"Add back photo (optional)":"Back photo loaded • Replace");clearRear.setVisibility(rear==null?View.GONE:View.VISIBLE);clearRear.setEnabled(!busy);
-  contours.setEnabled(!busy);lean.setEnabled(!busy);width.setEnabled(!busy);crown.setEnabled(!busy);
+  contours.setEnabled(!busy);lean.setEnabled(!busy);width.setEnabled(!busy);crown.setEnabled(!busy);depth.setEnabled(!busy);fit.setEnabled(!busy);shell.setEnabled(!busy);
   importBtn.setVisibility(pose?View.GONE:View.VISIBLE);importBody.setVisibility(body?View.GONE:View.VISIBLE);
   download.setText(ready?"Models installed":ModelDownload.partial(modelDir)?"Resume model download":"Download models • 96 MB");download.setEnabled(!busy&&!ready);importBtn.setEnabled(!busy&&!pose);importBody.setEnabled(!busy&&!body);
   discard.setVisibility(!busy&&ModelDownload.partial(modelDir)?View.VISIBLE:View.GONE);pick.setEnabled(!busy);background.setEnabled(!busy);project.setEnabled(!busy);generate.setEnabled(!busy&&ready&&photo!=null);save.setEnabled(!busy&&mesh!=null);
@@ -100,17 +103,18 @@ public class MainActivity extends Activity {
  void post(String s){runOnUiThread(()->{if(!destroyed)progress.setText(s);});}
  boolean stop(){return cancelled||destroyed;}
  void startDownload(){start("Preparing download…",()->{ModelDownload.download(modelDir,this::post,this::stop);post("Both models verified and installed; ready for offline use.");});}
+ void invalidatePreview(){mesh=null;viewer.setMesh(null);stats.setText("Photo changed. Generate a new mesh.");}
  void generate(){
-  if(photo==null||!ModelDownload.ready(modelDir))return;boolean frame=background.isChecked(),color=project.isChecked();Bitmap input=photo,extra=rear;boolean sharp=contours.isChecked();float back=(lean.getProgress()-10)*.01f,wide=(width.getProgress()+85)/100f,hair=crown.getProgress()*.001f;
+  if(photo==null||!ModelDownload.ready(modelDir))return;boolean frame=background.isChecked(),color=project.isChecked();Bitmap input=photo,extra=rear;boolean createHair=shell.isChecked(),fitRear=fit.isChecked();float rearDepth=(depth.getProgress()-20)*.001f;boolean sharp=contours.isChecked();float back=(lean.getProgress()-10)*.01f,wide=(width.getProgress()+85)/100f,hair=crown.getProgress()*.001f;
   start("Preparing single-person crop…",()->{
    PhotoProjection.Photo source=HumanInput.prepare(this,input,frame,this::post,this::stop);
    MeshCore.Mesh raw=HumanNetwork.run(source,ModelDownload.NETWORK.file(modelDir),ModelDownload.BODY.file(modelDir),color,this::post,this::stop);
-   MeshCore.Mesh view2=null;
-   if(color&&extra!=null){
-    post("Fitting the second view…");PhotoProjection.Photo other=HumanInput.prepare(this,extra,frame,this::post,this::stop);
-    view2=HumanNetwork.run(other,ModelDownload.NETWORK.file(modelDir),ModelDownload.BODY.file(modelDir),true,this::post,this::stop);
+   MeshCore.Mesh view2=null;PhotoProjection.Photo other=null;
+   if(extra!=null){
+    post("Fitting the second view…");other=HumanInput.prepare(this,extra,frame,this::post,this::stop);
+    if(color)view2=HumanNetwork.run(other,ModelDownload.NETWORK.file(modelDir),ModelDownload.BODY.file(modelDir),true,this::post,this::stop);
    }
-   MeshCore.Mesh m=HumanDetail.apply(raw,view2,source,sharp,back,wide,hair,this::post,this::stop);
+   MeshCore.Mesh m=HumanDetail.apply(raw,view2,source,other,fitRear,rearDepth,createHair,sharp,back,wide,hair,this::post,this::stop);
    MeshCore.check(this::stop);
    runOnUiThread(()->{if(destroyed)return;mesh=m;viewer.setMesh(m);clay.setChecked(!color);viewer.clay(!color);stats.setText(String.format(java.util.Locale.US,"%,d vertices • %,d triangles\n%s",m.p.length/3,m.ix.length/3,m.geometryMode));progress.setText("Generated. Inspect the geometry, then export GLB.");refresh();});
   });
@@ -120,7 +124,7 @@ public class MainActivity extends Activity {
   if(request==PHOTO||request==EXTRA){start("Opening photo…",()->{Bitmap image;
     if(Build.VERSION.SDK_INT>=28){image=ImageDecoder.decodeBitmap(ImageDecoder.createSource(getContentResolver(),uri),(decoder,info,source)->{decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);int w=info.getSize().getWidth(),h=info.getSize().getHeight();float factor=Math.min(1,2048f/Math.max(w,h));decoder.setTargetSize(Math.max(1,(int)(w*factor)),Math.max(1,(int)(h*factor)));});}
     else{BitmapFactory.Options opt=new BitmapFactory.Options();opt.inJustDecodeBounds=true;try(InputStream in=getContentResolver().openInputStream(uri)){BitmapFactory.decodeStream(in,null,opt);}opt.inJustDecodeBounds=false;opt.inSampleSize=1;while(Math.max(opt.outWidth,opt.outHeight)/opt.inSampleSize>2048)opt.inSampleSize*=2;try(InputStream in=getContentResolver().openInputStream(uri)){image=BitmapFactory.decodeStream(in,null,opt);}}
-    if(image==null)throw new IOException("Could not decode image.");String name=displayName(uri);runOnUiThread(()->{if(destroyed){image.recycle();return;}if(request==EXTRA){if(rear!=null)rear.recycle();rear=image;project.setChecked(true);progress.setText("Back photo loaded. Generate to combine views.");refresh();return;}if(rear!=null){rear.recycle();rear=null;}Bitmap prev=photo;photo=image;filename=name.replaceFirst("\\.[^.]+$","").replaceAll("[^A-Za-z0-9_-]","_");if(filename.isEmpty())filename="model";preview.setImageBitmap(image);preview.setVisibility(View.VISIBLE);sourceLabel.setText(name);if(prev!=null)prev.recycle();mesh=null;viewer.setMesh(null);stats.setText("No generated mesh yet.");progress.setText("Image loaded.");refresh();});});}
+    if(image==null)throw new IOException("Could not decode image.");String name=displayName(uri);runOnUiThread(()->{if(destroyed){image.recycle();return;}if(request==EXTRA){if(rear!=null)rear.recycle();rear=image;invalidatePreview();project.setChecked(true);progress.setText("Back photo loaded. Generate to combine views.");refresh();return;}if(rear!=null){rear.recycle();rear=null;}Bitmap prev=photo;photo=image;filename=name.replaceFirst("\\.[^.]+$","").replaceAll("[^A-Za-z0-9_-]","_");if(filename.isEmpty())filename="model";preview.setImageBitmap(image);preview.setVisibility(View.VISIBLE);sourceLabel.setText(name);if(prev!=null)prev.recycle();mesh=null;viewer.setMesh(null);stats.setText("No generated mesh yet.");progress.setText("Image loaded.");refresh();});});}
   else if(request==NETWORK||request==BODY){ModelDownload.Spec spec=request==NETWORK?ModelDownload.NETWORK:ModelDownload.BODY;start("Importing model…",()->{InputStream in=getContentResolver().openInputStream(uri);if(in==null)throw new IOException("Cannot open model.");ModelDownload.importModel(in,modelDir,spec,this::post,this::stop);post("Model verified and installed.");});}
   else if(request==EXPORT&&mesh!=null){MeshCore.Mesh m=mesh;start("Writing GLB…",()->{try(OutputStream out=getContentResolver().openOutputStream(uri,"wt")){if(out==null)throw new IOException("Cannot create file.");writeTextured(m,out);}post("GLB saved: "+displayName(uri));});}
  }

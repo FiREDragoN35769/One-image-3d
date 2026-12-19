@@ -12,7 +12,7 @@ fi
 mkdir -p build/{gen,classes,dex,out} deps/ort
 if [ ! -f deps/ort/classes.jar ]; then unzip -oq deps/onnxruntime-android-1.20.0.aar -d deps/ort; fi
 "$BT/aapt2" compile --dir app/src/main/res -o build/resources.zip
-"$BT/aapt2" link -I "$JAR" --manifest app/src/main/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34 --version-code 2 --version-name 0.2 --java build/gen -A app/src/main/assets -o build/out/resource.apk build/resources.zip
+"$BT/aapt2" link -I "$JAR" --manifest app/src/main/AndroidManifest.xml --min-sdk-version 26 --target-sdk-version 34 --version-code 3 --version-name 0.3 --java build/gen -A app/src/main/assets -o build/out/resource.apk build/resources.zip
 if [[ -n "${SDK_TOOLS:-}" ]]; then
  java -jar "$SDK_TOOLS/ecj.jar" -8 -proc:none -bootclasspath "$JAR:$BT/core-lambda-stubs.jar" -classpath deps/ort/classes.jar -d build/classes $(find app/src/main/java build/gen -name '*.java')
 else

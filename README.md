@@ -1,19 +1,21 @@
-# OneImage3D Human v0.2
+# OneImage3D Human v0.3
 
-[Download Android APK ZIP (10.4 MiB)](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.2-APK.zip) · [Download source ZIP](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.2-source.zip)
+[Download Android APK ZIP (10.4 MiB)](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.3-APK.zip) · [Download source ZIP](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.3-source.zip)
 
 Extract the APK ZIP and open OneImage3D-Human.apk on your phone. This is a debug build.
 
-Android 8+ ARM64, package com.nate.oneimage3d.human. Install over Human v0.1 to keep its two verified models. This is separate from OneImage3D v1.6. A fresh installation needs about 96 MB for the models on the phone. Allow at least 250 MB free.
+Android 8+ ARM64, package com.nate.oneimage3d.human. Install over Human v0.2 to keep its two verified models. This is separate from OneImage3D v1.6. A fresh installation needs about 96 MB for the models on the phone. Allow at least 250 MB free.
 
 ## Use
 1. Choose a clear full-body photo of one consenting adult. Automatic framing works best with a simple background.
-2. Optionally add a full-body rear view of the same person in a similar pose. The first photo determines the shape. The second contributes colors by matching mesh vertices and takes another inference pass. Replacing the first photo clears the second.
-3. Generate and inspect the result from several angles. Turn on clay view to judge contours. Adjust upper-body depth, overall width or crown volume and generate again before exporting a static GLB.
-4. The 2048-square texture uses photo samples on visible triangles and estimates missing colors from the mesh neighborhood and height. Turning off photo texture produces a neutral mesh. Images stay on the phone.
+2. Add a full-length rear photo of the same standing person. Leave space between hands and hips. Replacing either image clears the generated preview. Replacing the front image clears the rear photo too.
+3. Generate with **Fit hips to back photo** and **Build 3D hair from back photo** enabled. Look for **hip fit** and **3D hair** in the preview statistics. Switch to clay view to inspect the geometry and rotate to the side.
+4. Adjust **Rear depth adjustment** and generate again if needed. The default adds about 18 mm at peak before width compensation and triangle checks. Disable both new controls to use the original shape pipeline.
+5. Export GLB. When detected, Hair is a separate mesh from Body. Images stay on the phone.
 
 ## Limits
-InstantHMR fits a fixed MHR mesh. Contour enhancement adjusts existing curvature with triangle checks. It cannot recover hidden anatomy, exact facial geometry or a hairstyle. Crown volume expands the upper head. Upper-body adjustment shifts the mesh by height and can also move the arms. Back color is an estimate and the optional view can misalign. The 2K pass adds processing time and memory use.
+The first photo sets the pose. The rear silhouette guides hip width. Depth is estimated, and the fit can be skipped if the mask is unclear. Hair detection compares crown and torso colors and fits a closed shell to the visible width and length. It works best with contrasting, loose hair on a plain background. Short hair, similar colors, hats and clothing can confuse it. Individual strands and hidden surfaces are estimated. Hair can intersect the shoulders. The model is static. Both views contribute to the 2K texture when enabled.
+
 ## Exact model files
 Official model card: https://huggingface.co/momolesang/InstantHMR
 - https://huggingface.co/momolesang/InstantHMR/resolve/main/instanthmr-medium-fit1.onnx (83,175,072 bytes, SHA-256 `80ade00315dd38a3579c476a809efa3735374c0e127e9334d9cf05f5cf8a5311`)
@@ -32,4 +34,4 @@ The old custom SDK_TOOLS layout is also supported. To update a prior installatio
 
 
 ## Verification
-Synthetic test using the real Java ONNX models passed, including independent contour change, 18,439 vertices, 36,874 triangles and GLB header and length validation. Combined test adjustments moved vertices up to 61.49 mm. Separate color fusion and width tests passed. Android device behavior remains untested.
+Desktop tests cover projection, geometry, two-view color blending, hair connectivity, low-contrast fallback and GLB output with and without photo texture. The synthetic fixture in tests/PartsTest.java uses no personal photos. Device testing is pending.

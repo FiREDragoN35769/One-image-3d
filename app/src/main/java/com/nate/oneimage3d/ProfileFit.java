@@ -49,4 +49,55 @@ final class ProfileFit {
   }
   return MeshDeform.safe(m,q,ca);
  }
+
+ // Change spacing and the lower curve independently of forward projection.
+ // The smooth sign keeps the midline continuous. Fade out before the arms.
+ static MeshCore.Mesh contour(MeshCore.Mesh m,float space,float drop,MeshCore.Cancel ca)throws InterruptedException{
+  if(space==0&&drop==0)return m;
+  float[] p=m.p,box=HumanDetail.bounds(p);
+  float h=box[1],top=h+box[0],lo=Float.POSITIVE_INFINITY,hi=-lo;
+  for(int j=0;j<p.length;j+=3){
+   float t=(top-p[j+2])/h;
+   if(t>.235f&&t<.285f){
+    lo=Math.min(lo,p[j+1]);hi=Math.max(hi,p[j+1]);
+   }
+  }
+  float cy=(lo+hi)*.5f;
+  if(!Float.isFinite(cy)||Math.abs(cy)>.09f*h)return m;
+  float rib=center(p,top,h,.245f,cy),waist=center(p,top,h,.34f,cy);
+  if(!Float.isFinite(rib+waist))return m;
+  float[] q=p.clone();
+  for(int j=0;j<p.length;j+=3){
+   float t=(top-p[j+2])/h,y=(p[j+1]-cy)/h,u=Math.abs(y);
+   if(t<=.183f||t>=.355f||u>=.102f)continue;
+   float mid=mix(rib,waist,smooth((t-.245f)/.095f));
+   float front=smooth(((p[j]-mid)/h-.004f)/.045f);
+   float outer=1-smooth((u-.052f)/.05f);
+   float split=(float)Math.tanh(y/.016f);
+   float band=bell((t-.263f)/.08f);
+   q[j+1]+=space*split*front*outer*band;
+   float lower=bell((t-.287f)/.068f)*bell((u-.046f)/.055f);
+   float fullness=bell((t-.274f)/.066f)*bell((u-.057f)/.053f);
+   q[j+2]-=drop*lower*front;
+   q[j]+=front*(drop*(.32f*lower+.58f*fullness)-.54f*space*band*bell(u/.026f));
+  }
+  return MeshDeform.safe(m,q,ca);
+ }
+
+ // Use the measured lateral displacement to re-register the front photo.
+ // Shift the lookup outward so the visible detail stays near the front.
+ static void register(MeshCore.Mesh source,MeshCore.Mesh before,MeshCore.Mesh after,
+                      PhotoProjection.Photo photo,float strength){
+  if(source.confidence==null||strength==0||before==after)return;
+  float scale=(photo.b-photo.t)/HumanDetail.bounds(before.p)[1];
+  for(int i=0;i<source.confidence.length;i++){
+   int j=3*i;
+   float dx=(after.p[j+1]-before.p[j+1])*scale*strength;
+   if(source.confidence[i]<.08f||Math.abs(dx)<.01f)continue;
+   float x=source.photoX[i]+dx,y=source.photoY[i];
+   if(photo.alpha(x,y)<.9f)continue;
+   source.photoX[i]=x;
+   for(int k=0;k<3;k++)source.c[j+k]=photo.color(x,y,16-8*k);
+  }
+ }
 }

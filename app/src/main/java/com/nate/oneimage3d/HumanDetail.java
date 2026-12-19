@@ -129,9 +129,9 @@ final class HumanDetail {
   return new PhotoProjection.Atlas(side,tile,cols,pixels,1);
  }
  static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
-  return apply(m,second,photo,null,false,0,false,0,0,0,sharpen,lean,width,crown,progress,ca);
+  return apply(m,second,photo,null,false,0,false,0,0,0,0,0,0,sharpen,lean,width,crown,progress,ca);
  }
- static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,PhotoProjection.Photo rear,boolean fit,float depth,boolean hair,float posture,float chest,float abdomen,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
+ static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,PhotoProjection.Photo rear,boolean fit,float depth,boolean hair,float posture,float chest,float abdomen,float spacing,float drop,float registration,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
   MeshCore.check(ca);String label="MHR";float[] front=null;
   progress.update("Checking contours and proportions…");
   MeshCore.Mesh out=shape(m,sharpen,lean,width,crown,ca);
@@ -143,6 +143,12 @@ final class HumanDetail {
   if(posture!=0||chest!=0||abdomen!=0){
    MeshCore.Mesh adjusted=ProfileFit.apply(out,posture,chest,abdomen,ca);
    label+=adjusted==out?" • profile skipped":" • profile adjusted";
+   out=adjusted;
+  }
+  if(spacing!=0||drop!=0){
+   MeshCore.Mesh adjusted=ProfileFit.contour(out,spacing,drop,ca);
+   ProfileFit.register(m,out,adjusted,photo,registration);
+   label+=adjusted==out?" • contour skipped":" • chest contour";
    out=adjusted;
   }
   if(rear!=null&&hair){

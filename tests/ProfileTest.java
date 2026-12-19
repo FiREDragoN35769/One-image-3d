@@ -27,6 +27,11 @@ public class ProfileTest {
    for(int j=0;j<p.length;j++){
     if((j%3!=0||j>=3*n*48)&&p[j]!=out.p[j])throw new AssertionError("Unrelated change");
    }
+   MeshCore.Mesh spread=ProfileFit.contour(out,.018f*scale,.030f*scale,()->false);
+   int opposite=(26*n+n-3)*3;
+   if(!MeshDeform.valid(out,spread.p,()->false)||spread.p[chest+1]<=out.p[chest+1]||spread.p[opposite+1]>=out.p[opposite+1]||spread.p[chest+2]>=out.p[chest+2])throw new AssertionError("Contour directions");
+   if(ProfileFit.contour(out,0,0,()->false)!=out)throw new AssertionError("Neutral contour");
+   for(int j=0;j<p.length;j++)if((j<18*n*3||j>=36*n*3)&&spread.p[j]!=out.p[j])throw new AssertionError("Outside chest");
    if(!Arrays.equals(m.ix,out.ix))throw new AssertionError("Topology");
   }
   System.out.println("PASS profile direction, neutral settings, triangle quality and lower body");

@@ -15,7 +15,7 @@ public class MainActivity extends Activity {
  static final int PHOTO=101,NETWORK=102,EXPORT=103,BODY=104;
  final ExecutorService worker=Executors.newSingleThreadExecutor();
  static final int EXTRA=105;
- Bitmap rear;Button addRear,clearRear;CheckBox contours;SeekBar lean,width,crown,depth,posture,chest,abdomen,spacing,drop,registration,pelvic;CheckBox shell,fit;
+ Bitmap rear;Button addRear,clearRear;CheckBox contours;SeekBar lean,width,crown,depth,posture,chest,abdomen,spacing,drop,registration,pelvic,creaseLength,rearDimple;CheckBox shell,fit;
  SeekBar slider(LinearLayout card,String title,int min,int max,int initial,String units){
   TextView value=text(title+"  "+initial+units,14,INK,false);add(card,value,-2,9);
   SeekBar bar=new SeekBar(this);bar.setMax(max-min);bar.setProgress(initial-min);add(card,bar,40,1);
@@ -38,7 +38,7 @@ public class MainActivity extends Activity {
  @Override public void onCreate(Bundle b){super.onCreate(b);getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
   File models=new File(getFilesDir(),"models");models.mkdirs();modelDir=models;
   scroll=new ScrollView(this);scroll.setFillViewport(true);scroll.setBackgroundColor(BG);LinearLayout root=vertical();root.setPadding(dp(16),dp(19),dp(16),dp(22));scroll.addView(root);setContentView(scroll);
-  add(root,text("OneImage3D Human",27,INK,true),-2,0);add(root,text("InstantHMR experiment • v0.6",14,JADE,false),-2,2);
+  add(root,text("OneImage3D Human",27,INK,true),-2,0);add(root,text("InstantHMR experiment • v0.7",14,JADE,false),-2,2);
   LinearLayout c=card(root,"Neural engine");modelStatus=text("",14,MUTE,false);add(c,modelStatus,-2,5);
   LinearLayout r=row();download=button("Download models • 96 MB",true);add(c,download,52,10);
   r=row();importBtn=button("Import pose ONNX",false);importBody=button("Import body ONNX",false);half(r,importBtn,false);half(r,importBody,true);add(c,r,-2,8);
@@ -68,8 +68,10 @@ public class MainActivity extends Activity {
   fit=new CheckBox(this);fit.setText("Fit hips to back photo");fit.setChecked(true);fit.setTextColor(INK);add(c,fit,-2,4);
   depth=slider(c,"Rear depth adjustment",-20,45,18," mm");
   shell=new CheckBox(this);shell.setText("Build 3D hair from back photo");shell.setChecked(true);shell.setTextColor(INK);add(c,shell,-2,4);
-  pelvic=slider(c,"Pelvic detail (estimated)",0,100,0,"%");
-  Button resetShape=button("Reset shape controls",false);add(c,resetShape,46,4);resetShape.setOnClickListener(v->{posture.setProgress(80);chest.setProgress(32);spacing.setProgress(11);drop.setProgress(16);registration.setProgress(130);pelvic.setProgress(0);abdomen.setProgress(24);lean.setProgress(10);width.setProgress(15);crown.setProgress(0);depth.setProgress(38);fit.setChecked(true);shell.setChecked(true);contours.setChecked(true);});
+  pelvic=slider(c,"Center crease depth",0,100,0,"%");
+  creaseLength=slider(c,"Center crease length",0,100,90,"%");
+  rearDimple=slider(c,"Rear indentation",0,100,0,"%");
+  Button resetShape=button("Reset shape controls",false);add(c,resetShape,46,4);resetShape.setOnClickListener(v->{posture.setProgress(80);chest.setProgress(32);spacing.setProgress(11);drop.setProgress(16);registration.setProgress(130);pelvic.setProgress(0);creaseLength.setProgress(90);rearDimple.setProgress(0);abdomen.setProgress(24);lean.setProgress(10);width.setProgress(15);crown.setProgress(0);depth.setProgress(38);fit.setChecked(true);shell.setChecked(true);contours.setChecked(true);});
   generate=button("Generate human mesh",true);add(c,generate,54,12);generate.setOnClickListener(v->generate());
   spinner=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);spinner.setIndeterminate(true);spinner.setVisibility(View.GONE);add(c,spinner,8,9);progress=text("Ready when a model and image are selected.",14,MUTE,false);progress.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);add(c,progress,-2,9);cancel=button("Cancel operation",false);cancel.setVisibility(View.GONE);add(c,cancel,44,8);cancel.setOnClickListener(v->{cancelled=true;progress.setText("Cancelling at the next safe checkpoint…");});
   c=card(root,"3D preview");stats=text("No generated mesh yet.",13,MUTE,false);add(c,stats,-2,5);
@@ -90,7 +92,7 @@ public class MainActivity extends Activity {
  void refresh(){boolean ready=ModelDownload.ready(modelDir);boolean pose=ModelDownload.ready(modelDir,ModelDownload.NETWORK),body=ModelDownload.ready(modelDir,ModelDownload.BODY);
   modelStatus.setText(ready?"●  Both models installed — ready offline":"Pose model "+(pose?"✓":"missing")+" • Body model "+(body?"✓":"missing"));modelStatus.setTextColor(ready?JADE:MUTE);
   addRear.setEnabled(!busy&&photo!=null);addRear.setText(rear==null?"Add back photo (optional)":"Back photo loaded • Replace");clearRear.setVisibility(rear==null?View.GONE:View.VISIBLE);clearRear.setEnabled(!busy);
-  contours.setEnabled(!busy);posture.setEnabled(!busy);chest.setEnabled(!busy);spacing.setEnabled(!busy);drop.setEnabled(!busy);registration.setEnabled(!busy);pelvic.setEnabled(!busy);abdomen.setEnabled(!busy);lean.setEnabled(!busy);width.setEnabled(!busy);crown.setEnabled(!busy);depth.setEnabled(!busy);fit.setEnabled(!busy);shell.setEnabled(!busy);
+  contours.setEnabled(!busy);posture.setEnabled(!busy);chest.setEnabled(!busy);spacing.setEnabled(!busy);drop.setEnabled(!busy);registration.setEnabled(!busy);pelvic.setEnabled(!busy);creaseLength.setEnabled(!busy);rearDimple.setEnabled(!busy);abdomen.setEnabled(!busy);lean.setEnabled(!busy);width.setEnabled(!busy);crown.setEnabled(!busy);depth.setEnabled(!busy);fit.setEnabled(!busy);shell.setEnabled(!busy);
   importBtn.setVisibility(pose?View.GONE:View.VISIBLE);importBody.setVisibility(body?View.GONE:View.VISIBLE);
   download.setText(ready?"Models installed":ModelDownload.partial(modelDir)?"Resume model download":"Download models • 96 MB");download.setEnabled(!busy&&!ready);importBtn.setEnabled(!busy&&!pose);importBody.setEnabled(!busy&&!body);
   discard.setVisibility(!busy&&ModelDownload.partial(modelDir)?View.VISIBLE:View.GONE);pick.setEnabled(!busy);background.setEnabled(!busy);project.setEnabled(!busy);generate.setEnabled(!busy&&ready&&photo!=null);save.setEnabled(!busy&&mesh!=null);
@@ -113,7 +115,7 @@ public class MainActivity extends Activity {
  void startDownload(){start("Preparing download…",()->{ModelDownload.download(modelDir,this::post,this::stop);post("Both models verified and installed; ready for offline use.");});}
  void invalidatePreview(){mesh=null;viewer.setMesh(null);stats.setText("Photo changed. Generate a new mesh.");}
  void generate(){
-  if(photo==null||!ModelDownload.ready(modelDir))return;boolean frame=background.isChecked(),color=project.isChecked();Bitmap input=photo,extra=rear;float detail=pelvic.getProgress()*.01f,alignment=registration.getProgress()*.01f,spread=spacing.getProgress()*.001f,lower=drop.getProgress()*.001f;float straighten=posture.getProgress()*.01f,projection=chest.getProgress()*.001f,flatten=abdomen.getProgress()*.001f;boolean createHair=shell.isChecked(),fitRear=fit.isChecked();float rearDepth=(depth.getProgress()-20)*.001f;boolean sharp=contours.isChecked();float back=(lean.getProgress()-10)*.01f,wide=(width.getProgress()+85)/100f,hair=crown.getProgress()*.001f;
+  if(photo==null||!ModelDownload.ready(modelDir))return;boolean frame=background.isChecked(),color=project.isChecked();Bitmap input=photo,extra=rear;float length=creaseLength.getProgress()*.01f,indentation=rearDimple.getProgress()*.01f,detail=pelvic.getProgress()*.01f,alignment=registration.getProgress()*.01f,spread=spacing.getProgress()*.001f,lower=drop.getProgress()*.001f;float straighten=posture.getProgress()*.01f,projection=chest.getProgress()*.001f,flatten=abdomen.getProgress()*.001f;boolean createHair=shell.isChecked(),fitRear=fit.isChecked();float rearDepth=(depth.getProgress()-20)*.001f;boolean sharp=contours.isChecked();float back=(lean.getProgress()-10)*.01f,wide=(width.getProgress()+85)/100f,hair=crown.getProgress()*.001f;
   start("Preparing single-person crop…",()->{
    PhotoProjection.Photo source=HumanInput.prepare(this,input,frame,this::post,this::stop);
    MeshCore.Mesh raw=HumanNetwork.run(source,ModelDownload.NETWORK.file(modelDir),ModelDownload.BODY.file(modelDir),color,this::post,this::stop);
@@ -122,7 +124,7 @@ public class MainActivity extends Activity {
     post("Fitting the second view…");other=HumanInput.prepare(this,extra,frame,this::post,this::stop);
     if(color)view2=HumanNetwork.run(other,ModelDownload.NETWORK.file(modelDir),ModelDownload.BODY.file(modelDir),true,this::post,this::stop);
    }
-   MeshCore.Mesh m=HumanDetail.apply(raw,view2,source,other,fitRear,rearDepth,createHair,straighten,projection,flatten,spread,lower,alignment,detail,sharp,back,wide,hair,this::post,this::stop);
+   MeshCore.Mesh m=HumanDetail.apply(raw,view2,source,other,fitRear,rearDepth,createHair,straighten,projection,flatten,spread,lower,alignment,detail,length,indentation,sharp,back,wide,hair,this::post,this::stop);
    MeshCore.check(this::stop);
    runOnUiThread(()->{if(destroyed)return;mesh=m;viewer.setMesh(m);clay.setChecked(!color);viewer.clay(!color);stats.setText(String.format(java.util.Locale.US,"%,d vertices • %,d triangles\n%s",m.p.length/3,m.ix.length/3,m.geometryMode));progress.setText("Generated. Inspect the geometry, then export GLB.");refresh();});
   });

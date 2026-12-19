@@ -10,8 +10,11 @@ final class PelvicDetail {
  static final int FIRST=5724,LAST=5732;
  static long edge(int a,int b){return ((long)Math.min(a,b)<<32)|Math.max(a,b);}
  static MeshCore.Mesh apply(MeshCore.Mesh m,float amount,MeshCore.Cancel ca)throws InterruptedException{
+  return apply(m,amount,.75f,amount,ca);
+ }
+ static MeshCore.Mesh apply(MeshCore.Mesh m,float amount,float length,float indentation,MeshCore.Cancel ca)throws InterruptedException{
   int body=m.hairStart==0?m.ix.length:m.hairStart;
-  if(amount<=0||body!=HumanGeometry.TRIANGLES*3||m.p.length<3*HumanGeometry.VERTICES)return m;
+  if((amount<=0&&indentation<=0)||body!=HumanGeometry.TRIANGLES*3||m.p.length<3*HumanGeometry.VERTICES)return m;
   int n=m.p.length/3;
   float[] along=new float[n+256],weight=new float[n+256];
   float[] p=Arrays.copyOf(m.p,3*along.length),c=Arrays.copyOf(m.c,p.length);
@@ -64,13 +67,13 @@ final class PelvicDetail {
   p=Arrays.copyOf(p,n*3);c=Arrays.copyOf(c,n*3);
   MeshCore.Mesh base=new MeshCore.Mesh(p,MeshCore.normals(p,ix),c,ix);
   float[] q=p.clone();
-  float end=along[5729],rear=along[5731];
+  float rear=along[5731],end=Math.min(rear-.014f,PhotoProjection.mix(along[5727],along[5730],length));
   for(int i=0;i<n;i++)if(weight[i]>0){
    float s=along[i],w=weight[i];
    float line=smooth(s/.015f)*smooth((end-s)/.019f);
    float spot=ProfileFit.bell((s-rear)/.009f);
    float groove=line*w*w,dim=spot*w*w*w;
-   float shift=amount*(.0028f*groove+.0035f*dim-.00065f*line*ProfileFit.bell((w-.5f)/.36f));
+   float shift=amount*(.0032f*groove-.00065f*line*ProfileFit.bell((w-.5f)/.36f))+indentation*.0035f*dim;
    for(int j=3*i;j<3*i+3;j++)q[j]-=shift*base.n[j];
   }
   // Back off only the affected vertices on narrow triangles.
@@ -87,7 +90,7 @@ final class PelvicDetail {
   MeshCore.Mesh result=new MeshCore.Mesh(q,MeshCore.normals(q,ix),c,ix);
   for(int i=0;i<n;i++)if(weight[i]>0){
    float s=along[i],w=weight[i];
-   float shade=amount*w*w*(.24f*smooth(s/.015f)*smooth((end-s)/.019f)+.32f*ProfileFit.bell((s-rear)/.009f));
+   float shade=w*w*(amount*.31f*smooth(s/.015f)*smooth((end-s)/.019f)+indentation*.32f*ProfileFit.bell((s-rear)/.009f));
    for(int k=0;k<3;k++)c[3*i+k]*=1-shade;
   }
   result.hairStart=m.hairStart==0?0:body;

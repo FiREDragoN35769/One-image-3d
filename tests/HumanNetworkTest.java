@@ -19,6 +19,15 @@ public class HumanNetworkTest {
   if(PelvicDetail.apply(mesh,0,()->false)!=mesh)throw new AssertionError("Disabled");
   MeshCore.Mesh refined=PelvicDetail.apply(mesh,1,()->false);
   if(refined==mesh||refined.ix.length<=mesh.ix.length)throw new AssertionError("No refinement");
+  MeshCore.Mesh shortLine=PelvicDetail.apply(mesh,.7f,0,0,()->false);
+  MeshCore.Mesh longLine=PelvicDetail.apply(mesh,.7f,1,0,()->false);
+  MeshCore.Mesh rearOnly=PelvicDetail.apply(mesh,0,0,.7f,()->false);
+  if(Arrays.equals(shortLine.c,longLine.c)||Arrays.equals(shortLine.p,longLine.p))throw new AssertionError("Length inactive");
+  for(int j=0;j<3;j++){
+   if(rearOnly.c[5726*3+j]!=mesh.c[5726*3+j]||longLine.c[5731*3+j]!=mesh.c[5731*3+j])throw new AssertionError("Control overlap");
+  }
+  refined=ChestSurface.refine(refined,mesh,null,()->false);
+  if(refined.ix.length<=longLine.ix.length)throw new AssertionError("No chest subdivision");
   java.util.HashMap<Long,Integer> edges=new java.util.HashMap<>();
   for(int i=0;i<refined.ix.length;i+=3)for(int k=0;k<3;k++){
    int a=refined.ix[i+k],otherIndex=refined.ix[i+(k+1)%3];
@@ -29,7 +38,7 @@ public class HumanNetworkTest {
   ByteArrayOutputStream plain=new ByteArrayOutputStream();
   MeshCore.glb(refined,plain);
   if(ByteBuffer.wrap(plain.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).getInt(8)!=plain.size())throw new AssertionError("Invalid GLB");
-  System.out.println("PASS closed pelvic refinement and untextured GLB");
+  System.out.println("PASS independent controls, closed torso and pelvic refinement and untextured GLB");
   float[] original=mesh.p.clone();
   mesh=HumanDetail.apply(mesh,null,p,true,.055f,1.03f,.005f,System.out::println,()->false);
   float delta=0;for(int i=0;i<mesh.p.length;i++)delta=Math.max(delta,Math.abs(mesh.p[i]-original[i]));

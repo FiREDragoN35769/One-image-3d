@@ -5,6 +5,11 @@ import static com.nate.oneimage3d.PhotoProjection.*;
 /** Side-profile adjustments for an upright person facing the camera.
  * X points toward the viewer. All weights use the original height and pose. */
 final class ProfileFit {
+ // A wider, flatter peak spreads depth across neighboring rings.
+ static float dome(float u){
+  float a=u*u;
+  return a>=1?0:(1-a)*(1-a)*(1+1.65f*a);
+ }
  static float bell(float u){
   float v=Math.max(0,1-u*u);
   return v*v;
@@ -43,7 +48,7 @@ final class ProfileFit {
    float lateral=Math.abs(p[j+1]-cy)/h;
    float mid=mix(rib,waist,smooth((t-.22f)/.14f));
    float front=smooth(((p[j]-mid)/h-.006f)/.044f);
-   float bust=bell((t-.261f)/.069f)*bell((lateral-.049f)/.055f);
+   float bust=dome((t-.269f)/.073f)*dome((lateral-.049f)/.055f);
    float stomach=bell((t-.384f)/.087f)*bell(lateral/.099f);
    q[j]+=front*(chest*bust-abdomen*stomach)-shift;
   }
@@ -76,10 +81,10 @@ final class ProfileFit {
    float split=(float)Math.tanh(y/.016f);
    float band=bell((t-.263f)/.08f);
    q[j+1]+=space*split*front*outer*band;
-   float lower=bell((t-.287f)/.068f)*bell((u-.046f)/.055f);
-   float fullness=bell((t-.274f)/.066f)*bell((u-.057f)/.053f);
+   float lower=dome((t-.295f)/.060f)*dome((u-.049f)/.054f);
+   float fullness=dome((t-.289f)/.065f)*dome((u-.054f)/.052f);
    q[j+2]-=drop*lower*front;
-   q[j]+=front*(drop*(.32f*lower+.58f*fullness)-.54f*space*band*bell(u/.026f));
+   q[j]+=front*(drop*(.44f*lower+.52f*fullness)-.54f*space*band*bell(u/.026f));
   }
   return MeshDeform.safe(m,q,ca);
  }

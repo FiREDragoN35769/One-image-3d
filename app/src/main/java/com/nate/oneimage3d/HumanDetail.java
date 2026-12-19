@@ -108,7 +108,7 @@ final class HumanDetail {
    boolean hair=a>=front.length||b>=front.length||c>=front.length;
    float conf=hair?0:smooth((Math.min(front[a],Math.min(front[b],front[c]))-.45f)/.45f);
    MeshCore.Mesh src=primary;PhotoProjection.Photo image=photo;
-   if(!hair&&second!=null&&rear!=null&&conf==0){
+   if(!hair&&a<HumanGeometry.VERTICES&&b<HumanGeometry.VERTICES&&c<HumanGeometry.VERTICES&&second!=null&&rear!=null&&conf==0){
     float other=Math.min(second.confidence[a],Math.min(second.confidence[b],second.confidence[c]));
     if(other>.45f){src=second;image=rear;conf=smooth((other-.45f)/.45f);}
    }
@@ -129,9 +129,9 @@ final class HumanDetail {
   return new PhotoProjection.Atlas(side,tile,cols,pixels,1);
  }
  static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
-  return apply(m,second,photo,null,false,0,false,0,0,0,0,0,0,0,sharpen,lean,width,crown,progress,ca);
+  return apply(m,second,photo,null,false,0,false,0,0,0,0,0,0,0,0,0,sharpen,lean,width,crown,progress,ca);
  }
- static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,PhotoProjection.Photo rear,boolean fit,float depth,boolean hair,float posture,float chest,float abdomen,float spacing,float drop,float registration,float pelvic,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
+ static MeshCore.Mesh apply(MeshCore.Mesh m,MeshCore.Mesh second,PhotoProjection.Photo photo,PhotoProjection.Photo rear,boolean fit,float depth,boolean hair,float posture,float chest,float abdomen,float spacing,float drop,float registration,float pelvic,float length,float indentation,boolean sharpen,float lean,float width,float crown,MeshCore.Progress progress,MeshCore.Cancel ca)throws InterruptedException{
   MeshCore.check(ca);String label="MHR";float[] front=null;
   progress.update("Checking contours and proportions…");
   MeshCore.Mesh out=shape(m,sharpen,lean,width,crown,ca);
@@ -173,13 +173,21 @@ final class HumanDetail {
 
   }
   if(out.hairStart>0)System.arraycopy(m.c,0,out.c,0,m.c.length);
-  if(pelvic>0){
-   MeshCore.Mesh refined=PelvicDetail.apply(out,pelvic,ca);
+  if(pelvic>0||indentation>0){
+   MeshCore.Mesh refined=PelvicDetail.apply(out,pelvic,length,indentation,ca);
    label+=refined==out?" • pelvic detail skipped":" • pelvic detail";
    out=refined;
   }
+  MeshCore.Mesh samples=m;
+  if(chest>0||drop>0){
+   MeshCore.Mesh rounded=ChestSurface.refine(out,m,front,ca);
+   if(rounded!=out){
+    out=rounded;samples=rounded;front=rounded.confidence;
+    label+=" • rounded chest";
+   }
+  }
   if(front!=null){
-   progress.update("Baking 2K photo detail…");out.atlas=bake(out,photo,front,m,second,rear,ca);
+   progress.update("Baking 2K photo detail…");out.atlas=bake(out,photo,front,samples,second,rear,ca);
   }
   out.geometryMode=label;
   return out;

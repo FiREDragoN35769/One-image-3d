@@ -16,6 +16,20 @@ public class HumanNetworkTest {
   if(mesh.p.length!=18439*3||mesh.ix.length!=36874*3)throw new AssertionError("Unexpected real model geometry");
   MeshCore.Mesh sharp=HumanDetail.shape(mesh,true,0,1,0,()->false);
   if(java.util.Arrays.equals(sharp.p,mesh.p))throw new AssertionError("No contour change");
+  if(PelvicDetail.apply(mesh,0,()->false)!=mesh)throw new AssertionError("Disabled");
+  MeshCore.Mesh refined=PelvicDetail.apply(mesh,1,()->false);
+  if(refined==mesh||refined.ix.length<=mesh.ix.length)throw new AssertionError("No refinement");
+  java.util.HashMap<Long,Integer> edges=new java.util.HashMap<>();
+  for(int i=0;i<refined.ix.length;i+=3)for(int k=0;k<3;k++){
+   int a=refined.ix[i+k],otherIndex=refined.ix[i+(k+1)%3];
+   long key=PelvicDetail.edge(a,otherIndex);
+   edges.merge(key,1,Integer::sum);
+  }
+  for(int count:edges.values())if(count!=2)throw new AssertionError("Open edge");
+  ByteArrayOutputStream plain=new ByteArrayOutputStream();
+  MeshCore.glb(refined,plain);
+  if(ByteBuffer.wrap(plain.toByteArray()).order(ByteOrder.LITTLE_ENDIAN).getInt(8)!=plain.size())throw new AssertionError("Invalid GLB");
+  System.out.println("PASS closed pelvic refinement and untextured GLB");
   float[] original=mesh.p.clone();
   mesh=HumanDetail.apply(mesh,null,p,true,.055f,1.03f,.005f,System.out::println,()->false);
   float delta=0;for(int i=0;i<mesh.p.length;i++)delta=Math.max(delta,Math.abs(mesh.p[i]-original[i]));

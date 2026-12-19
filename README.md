@@ -1,17 +1,18 @@
-# OneImage3D Human v0.5
+# OneImage3D Human v0.6
 
-[Download Android APK ZIP (10.4 MiB)](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.5-APK.zip) · [Download source ZIP](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.5-source.zip)
+[Download Android APK ZIP (10.4 MiB)](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.6-APK.zip) · [Download source ZIP](https://github.com/FiREDragoN35769/One-image-3d/raw/refs/heads/main/OneImage3D-Human-v0.6-source.zip)
 
-Extract the APK ZIP and open OneImage3D-Human-v0.5.apk on your phone. This is a debug build.
+Extract the APK ZIP and open OneImage3D-Human-v0.6.apk on your phone. This is a debug build.
 
-Android 8+ ARM64, package com.nate.oneimage3d.human. Install over Human v0.4 to keep its two verified models. This is separate from OneImage3D v1.6. A fresh installation needs about 96 MB for the models on the phone. Allow at least 250 MB free.
+Android 8+ ARM64, package com.nate.oneimage3d.human. Install over Human v0.5 to keep its two verified models. This is separate from OneImage3D v1.6. A fresh installation needs about 96 MB for the models on the phone. Allow at least 250 MB free.
 
 ## Use
 1. Choose a clear full-body photo of one consenting adult. Automatic framing works best with a simple background.
 2. Add a full-length rear photo of the same standing person. Leave space between hands and hips. Replacing either image clears the generated preview. Replacing the front image clears the rear photo too.
 3. Generate with **Fit hips to back photo** and **Build 3D hair from back photo** enabled. Look for **hip fit** and **3D hair** in the preview statistics. Switch to clay view to inspect the geometry and rotate to the side.
 4. Adjust **Rear depth adjustment** and generate again if needed. The default adds about 18 mm at peak before width compensation and triangle checks. The profile defaults are 80% posture correction, 32 mm chest projection and 24 mm abdominal reduction. These are adjustable estimates for standing figures. Chest spacing per side defaults to 11 mm and Lower chest curve defaults to 16 mm. Center chest texture samples the front image farther outward according to the actual spacing applied, so markings move toward the front of each curved surface. It defaults to 130% and has no effect with zero spacing. Set spacing and lower curve to zero for the v0.4 contour. Set all six to zero to reproduce the v0.3 profile. Generate again after changing controls. Triangle checks may reduce an adjustment.
-5. Export GLB. When detected, Hair is a separate mesh from Body. Images stay on the phone.
+5. For an unclothed adult figure, optionally set **Pelvic detail (estimated)** to 70% and regenerate. The slider is off by default. The local surface refinement adds a crease and a separate shallow indentation. These are estimated external contours only. The mesh stays closed. No extra model is required.
+6. Export GLB. When detected, Hair is a separate mesh from Body. Images stay on the phone.
 
 ## Limits
 The first photo sets the pose. The rear silhouette guides hip width. Depth is estimated, and the fit can be skipped if the mask is unclear. Hair detection compares crown and torso colors and fits a closed shell to the visible width and length. It works best with contrasting, loose hair on a plain background. Short hair, similar colors, hats and clothing can confuse it. Individual strands and hidden surfaces are estimated. Hair can intersect the shoulders. The model is static. Both views contribute to the 2K texture when enabled.
